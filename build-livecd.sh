@@ -12,42 +12,36 @@ if [ ! -f "$STAGE3_TARBALL" ]; then
     exit 1
 fi
 
-echo "Preparing LiveCD workspace..."
-rm -rf "$WORK_DIR"
-mkdir -p "$WORK_DIR/rootfs"
+if ! command -v xorriso &> /dev/null; then
+    echo "Error: xorriso is required to build the ISO."
+    exit 1
+fi
 
 echo "Extracting stage3..."
+rm -rf "$WORK_DIR"
+mkdir -p "$WORK_DIR/rootfs"
 sudo tar -xpvf "$STAGE3_TARBALL" -C "$WORK_DIR/rootfs"
 
-echo "Injecting Ariax installer and scripts..."
-# Copy the installer and first-boot script into the LiveCD
-sudo cp ariax-installer.sh "$WORK_DIR/rootfs/root/"
-sudo cp first-boot.sh "$WORK_DIR/rootfs/root/"
+echo "Copying installer files..."
+sudo cp ariax-installer.sh first-boot.sh "$WORK_DIR/rootfs/root/"
 sudo cp kernel/ariax_defconfig "$WORK_DIR/rootfs/root/"
 
-# sudo cp "$WORK_DIR/rootfs/boot/vmlinuz-ariax" "$WORK_DIR/rootfs/boot/vmlinuz-live"
-# sudo cp "$WORK_DIR/rootfs/boot/initramfs-ariax.img" "$WORK_DIR/rootfs/boot/initramfs-live.img"
+# Assumes the kernel was built in the chroot and is available in /boot
+sudo cp "$WORK_DIR/rootfs/boot/vmlinuz-ariax" "$WORK_DIR/rootfs/boot/vmlinuz-live"
+sudo cp "$WORK_DIR/rootfs/boot/initramfs-ariax.img" "$WORK_DIR/rootfs/boot/initramfs-live.img"
 
-echo "Configuring LiveCD boot environment..."
 sudo mkdir -p "$WORK_DIR/rootfs/boot/grub"
-
-cat << EOF | sudo tee "$WORK_DIR/rootfs/boot/grub/grub.cfg"
+sudo tee "$WORK_DIR/rootfs/boot/grub/grub.cfg" > /dev/null << 'EOF'
 set default=0
 set timeout=5
 
-menuentry "Ariax LiveCD (Install)" {
+menuentry "Ariax LiveCD" {
     linux /boot/vmlinuz-live root=live:CDLABEL=ARIAX_LIVE rd.live.image quiet
     initrd /boot/initramfs-live.img
 }
 EOF
 
-echo "Creating the ISO..."
-if ! command -v xorriso &> /dev/null; then
-    echo "Error: xorriso is not installed. Please install it."
-    exit 1
-fi
-
-# Create the ISO (simplified version)
+echo "Building ISO..."
 sudo xorriso -as mkisofs \
     -iso-level 3 \
     -full-iso9660-filenames \
