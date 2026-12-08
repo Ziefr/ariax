@@ -1,0 +1,4 @@
+releng/
+*.tar.*
+*.iso
+*.sqfs
