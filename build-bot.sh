@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # build-bot.sh - Automates the compilation of Ariax packages
-# Reads recipes from ariax-ports, builds them, and outputs .lux files.
 
 set -e
 
@@ -14,6 +13,7 @@ if [ ! -x "$LUXPKG_BIN" ]; then
 fi
 
 mkdir -p "$OUTPUT_DIR"
+FAILED_PKGS=()
 
 build_package() {
     local luxfile="$1"
@@ -22,27 +22,33 @@ build_package() {
     
     echo "Building $pkgname-$pkgver..."
     
-    # Run luxpkg package. This will compile and create a .lux file in the current directory.
+    # We run luxpkg package and capture its exit status
     if "$LUXPKG_BIN" package "$luxfile"; then
-        # Move the resulting .lux file to the output directory
         mv "$pkgname-$pkgver.lux" "$OUTPUT_DIR/"
         echo "Success: $pkgname-$pkgver.lux added to $OUTPUT_DIR"
     else
         echo "Failed to build $pkgname"
-        return 1
+        FAILED_PKGS+=("$pkgname")
     fi
 }
 
-# Find all Luxfiles in the main, community, and testing repos
 echo "Scanning for recipes in $PORTS_DIR..."
-find "$PORTS_DIR" -name 'Luxfile' -type f | while read -r recipe; do
-    # Skip packages that are just metapackages (no source)
+# We use a while read loop with process substitution to avoid the subshell issue
+while read -r recipe; do
     if grep -q '^source=""' "$recipe"; then
         echo "Skipping metapackage: $(basename $(dirname $recipe))"
         continue
     fi
     
     build_package "$recipe"
-done
+done < <(find "$PORTS_DIR" -name 'Luxfile' -type f)
 
-echo "Build process complete. Packages are in $OUTPUT_DIR"
+echo "----------------------------------------"
+echo "Build process complete."
+if [ ${#FAILED_PKGS[@]} -gt 0 ]; then
+    echo "The following packages failed to build:"
+    printf '%s\n' "${FAILED_PKGS[@]}"
+else
+    echo "All packages built successfully."
+fi
+echo "Packages are in $OUTPUT_DIR"
