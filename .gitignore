@@ -2,3 +2,5 @@ releng/
 *.tar.*
 *.iso
 *.sqfs
+*.iso
+stage3-root/

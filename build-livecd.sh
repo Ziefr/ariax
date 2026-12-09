@@ -26,11 +26,28 @@ echo "Copying installer files..."
 sudo cp ariax-installer.sh first-boot.sh "$WORK_DIR/rootfs/root/"
 sudo cp kernel/ariax_defconfig "$WORK_DIR/rootfs/root/"
 
-# Assumes the kernel was built in the chroot and is available in /boot
-sudo cp "$WORK_DIR/rootfs/boot/vmlinuz-ariax" "$WORK_DIR/rootfs/boot/vmlinuz-live"
-sudo cp "$WORK_DIR/rootfs/boot/initramfs-ariax.img" "$WORK_DIR/rootfs/boot/initramfs-live.img"
+echo "Copying kernel from stage3-root..."
+sudo cp ./stage3-root/boot/vmlinuz-ariax "$WORK_DIR/rootfs/boot/vmlinuz-live"
+sudo cp ./stage3-root/boot/initramfs-ariax.img "$WORK_DIR/rootfs/boot/initramfs-live.img"
 
-sudo mkdir -p "$WORK_DIR/rootfs/boot/grub"
+echo "Setting up GRUB for BIOS boot..."
+# Ensure the eltorito image exists
+sudo mkdir -p "$WORK_DIR/rootfs/boot/grub/i386-pc"
+if [ -f /usr/lib/grub/i386-pc/eltorito.img ]; then
+    sudo cp /usr/lib/grub/i386-pc/eltorito.img "$WORK_DIR/rootfs/boot/grub/i386-pc/"
+elif [ -f /usr/lib/grub/i386-pc/boot_hybrid.img ]; then
+    sudo cp /usr/lib/grub/i386-pc/boot_hybrid.img "$WORK_DIR/rootfs/boot/grub/i386-pc/eltorito.img"
+elif [ -f /usr/lib/grub/i386-pc/cdboot.img ]; then
+    sudo cp /usr/lib/grub/i386-pc/cdboot.img "$WORK_DIR/rootfs/boot/grub/i386-pc/eltorito.img"
+else
+    echo "Error: Could not find GRUB boot image files in /usr/lib/grub/i386-pc/"
+    exit 1
+fi
+
+# Copy the rest of the grub modules
+sudo cp -r /usr/lib/grub/i386-pc/* "$WORK_DIR/rootfs/boot/grub/i386-pc/"
+
+# Create the grub.cfg
 sudo tee "$WORK_DIR/rootfs/boot/grub/grub.cfg" > /dev/null << 'EOF'
 set default=0
 set timeout=5
